@@ -1,0 +1,217 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # TrackFerry 1.22.0 is a self-
+    # hosted music hub for this
+    # NAS: play your own music
+    # folder in the browser,
+    # search optional online
+    # sources, and send songs to
+    # Xiaomi Xiaoai speakers and
+    # other household devices.
+    # Packaged unmodified from the
+    # upstream author's official
+    # Docker Hub image madrays/tra
+    # ckferry:1.22.0-ffmpeg,
+    # version-pinned for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not latest.
+    # The ffmpeg variant is used
+    # on purpose: it can convert
+    # lossless files from the
+    # music folder to MP3 for
+    # speakers and browsers that
+    # need it, and it does not
+    # offer the in-app self-update
+    # that would replace the
+    # pinned program. One
+    # container with a built-in
+    # SQLite database; no external
+    # database is needed. Only
+    # play, cache or copy music
+    # you have the right to use,
+    # and follow each source
+    # service's terms.
+    # Licence: MIT (upstream
+    # LICENSE bundled verbatim as
+    # upstream-LICENSE.txt);
+    # TrackFerry is a project of
+    # madrays and contributors.
+    # Bundled ffmpeg and other
+    # dependencies keep their own
+    # licences. Xiaomi, Xiaoai,
+    # NetEase, Kuwo, Kugou, Migu,
+    # QQ Music, Navidrome,
+    # Jellyfin, Emby, Home
+    # Assistant, DLNA and
+    # Chromecast are trademarks of
+    # their owners; this app is
+    # not affiliated with or
+    # endorsed by them.
+    image: madrays/trackferry:1.22.0-ffmpeg
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # Two mounts, both inside the
+    # single app data folder:
+    # data/ (SQLite database,
+    # accounts, settings, private
+    # tokens, cache and converted
+    # MP3s) and music/ (your music
+    # folder, mounted read-only at
+    # /music). Copy audio files
+    # into the music folder in the
+    # app data folder, then switch
+    # on Settings, Library, Music
+    # folder in the web UI and let
+    # it scan. Privacy: deleting
+    # the app data folder deletes
+    # the database, accounts,
+    # tokens, cache and the copied
+    # music together. Back up the
+    # whole folder privately; it
+    # can contain login tokens for
+    # services you connect.
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+      - /Volume1/DockerAppData/__APP_ID__/music:/music:ro
+    # Web UI: http://<NAS>:18962/
+    # (18561 inside the
+    # container). No other port is
+    # published. Authentication,
+    # verified live: there is no
+    # default account or password
+    # and no open registration. On
+    # first start the app
+    # generates a one-time
+    # 8-character setup code; read
+    # it from
+    # data/private/setup_code in
+    # the app data folder with the
+    # file manager (it is also
+    # printed in the container
+    # log), open the web UI, enter
+    # the code and set the admin
+    # password (at least 8
+    # characters). The code file
+    # is removed after setup. Do
+    # this immediately after
+    # installing. The admin can
+    # create family accounts
+    # afterwards. Keep port 18962
+    # on your trusted LAN only and
+    # never forward it to the
+    # internet: the connection is
+    # unencrypted HTTP, and anyone
+    # who can read the setup code
+    # before setup can claim the
+    # install.
+    ports:
+      - "18962:18561"
+    # No secret is written in this
+    # file. The TRACKFERRY_*
+    # variables are upstream's own
+    # settings: the web port is
+    # fixed, the Android TV
+    # listener and DLNA/Chromecast
+    # casting are off in this
+    # package because upstream
+    # needs host networking and
+    # LAN multicast discovery for
+    # them, which this package
+    # does not use, the daily
+    # update check is off (a
+    # manual check in Settings,
+    # About still contacts
+    # GitHub), speaker takeover is
+    # allowed to be switched on
+    # per speaker in the UI, and
+    # TRACKFERRY_DOCKER marks this
+    # as the Docker image so the
+    # music folder can be enabled.
+    # If a speaker cannot fetch
+    # songs, set the speaker fetch
+    # address in Settings to
+    # http://<NAS>:18962/ so
+    # devices can reach this
+    # published port.
+    # Third-party API disclosure:
+    # no telemetry or analytics.
+    # When a song is not in your
+    # library, or for search,
+    # charts, lyrics, covers and
+    # hot comments, the app can
+    # contact Kuwo, Kugou, Migu
+    # and NetEase Cloud Music (and
+    # QQ Music charts) with the
+    # song title and artist;
+    # cover/lyric filling for
+    # library tracks is on by
+    # default and can be switched
+    # off. Optional connections
+    # you configure can contact
+    # Xiaomi (speaker account and
+    # control), Feiniu Music,
+    # Navidrome, Jellyfin, Emby or
+    # a Subsonic server you add,
+    # NetEase with your session if
+    # you log in, Home Assistant,
+    # webhook or bot endpoints you
+    # enter, and AI or speech
+    # services you enter; none are
+    # configured by default. Music
+    # alarms can fetch public-
+    # holiday data from jsDelivr
+    # or GitHub. A manual update
+    # check contacts GitHub. LAN
+    # devices you enable fetch the
+    # selected song from this NAS
+    # through a random one-time
+    # address.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - TRACKFERRY_LISTEN=:18561
+      - TRACKFERRY_TV_LISTEN=off
+      - TRACKFERRY_CAST=off
+      - TRACKFERRY_UPDATE_CHECK=off
+      - TRACKFERRY_TAKEOVER=*
+      - TRACKFERRY_DOCKER=1
+    # Runs as unprivileged uid/gid
+    # 1000 from the start.
+    # Upstream normally starts as
+    # root only to hand /data over
+    # and then drops to an
+    # ordinary identity; its code
+    # explicitly supports being
+    # told the user instead, and
+    # uid 1000 startup was
+    # verified live with the
+    # image's own binary. All
+    # persistent writes are in the
+    # mounts above. No privileged
+    # mode, host networking,
+    # devices or docker socket are
+    # needed.
+    user: "1000:1000"
+    # Upstream asks for 20 seconds
+    # to stop so speaker volume
+    # can be restored.
+    stop_grace_period: 20s
+    # Healthcheck: the image's own
+    # built-in probe, /trackferry
+    # healthcheck, which checks
+    # the web service on loopback
+    # inside the container
+    # (verified live: exit 0 once
+    # started).
+    healthcheck:
+      test: ["CMD", "/trackferry", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+x-app-meta:
+  web:
+    port: 18962
+    protocol: http
